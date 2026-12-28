@@ -4835,6 +4835,121 @@ describe('reset', () => {
     });
   });
 
+  describe('when the values prop catches up with an edit under keepDirtyValues', () => {
+    type FormValues = {
+      name: string;
+      email: string;
+      items: { id: number; label: string }[];
+    };
+
+    const saved: FormValues = {
+      name: 'saved',
+      email: 'old@test.com',
+      items: [{ id: 1, label: 'a' }],
+    };
+
+    let methods: UseFormReturn<FormValues>;
+    let addItem: () => void;
+
+    function App({
+      values,
+      shouldUnregister,
+    }: {
+      values: FormValues;
+      shouldUnregister: boolean;
+    }) {
+      methods = useForm<FormValues>({
+        values,
+        shouldUnregister,
+        resetOptions: { keepDirtyValues: true },
+      });
+      const { fields, append } = useFieldArray({
+        control: methods.control,
+        name: 'items',
+        keyName: 'key',
+      });
+      addItem = () => append({ id: 2, label: 'b' });
+      methods.formState.dirtyFields;
+
+      return (
+        <form>
+          <input {...methods.register('name')} placeholder="name" />
+          <input {...methods.register('email')} placeholder="email" />
+          {fields.map((field, index) => (
+            <input
+              key={field.key}
+              data-testid="item"
+              {...methods.register(`items.${index}.label`)}
+            />
+          ))}
+        </form>
+      );
+    }
+
+    describe.each([false, true])(
+      'with shouldUnregister %s',
+      (shouldUnregister) => {
+        const setup = () => {
+          const { rerender } = render(
+            <App values={saved} shouldUnregister={shouldUnregister} />,
+          );
+
+          return (values: FormValues) =>
+            rerender(
+              <App values={values} shouldUnregister={shouldUnregister} />,
+            );
+        };
+
+        it('show later updates of a saved field', () => {
+          const refetch = setup();
+
+          fireEvent.change(screen.getByPlaceholderText('name'), {
+            target: { value: 'mine' },
+          });
+
+          refetch({ ...saved, name: 'mine' });
+          refetch({ ...saved, name: 'theirs' });
+
+          expect(screen.getByPlaceholderText('name')).toHaveValue('theirs');
+          expect(methods.formState.dirtyFields).toEqual({});
+        });
+
+        it('keep the edits that are not saved yet', () => {
+          const refetch = setup();
+
+          fireEvent.change(screen.getByPlaceholderText('name'), {
+            target: { value: 'mine' },
+          });
+          fireEvent.change(screen.getByPlaceholderText('email'), {
+            target: { value: 'new@test.com' },
+          });
+
+          refetch({ ...saved, name: 'mine' });
+          expect(methods.formState.dirtyFields).toEqual({ email: true });
+
+          refetch({ ...saved, name: 'theirs' });
+          expect(screen.getByPlaceholderText('name')).toHaveValue('theirs');
+          expect(screen.getByPlaceholderText('email')).toHaveValue(
+            'new@test.com',
+          );
+        });
+
+        it('show later updates of a saved field array row', () => {
+          const refetch = setup();
+          const [item] = saved.items;
+
+          act(() => addItem());
+
+          refetch({ ...saved, items: [item, { id: 2, label: 'b' }] });
+          refetch({ ...saved, items: [item, { id: 2, label: 'theirs' }] });
+
+          expect(screen.getAllByTestId('item')[1]).toHaveValue('theirs');
+          expect(methods.formState.dirtyFields).toEqual({});
+        });
+      },
+    );
+  });
+
   describe('when a row is missing from the new values and shouldUnregister is true', () => {
     type FormValues = { items: { name: string }[] };
 
