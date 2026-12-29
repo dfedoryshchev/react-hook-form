@@ -588,9 +588,10 @@ export function createFormControl<
     return false;
   };
 
-  const hasArrayValue = (name: InternalFieldName) =>
-    Array.isArray(get(_defaultValues, name)) ||
-    Array.isArray(get(_formValues, name));
+  const isCheckboxGroup = ({ ref, name }: Field['_f']) =>
+    isCheckBoxInput(ref) &&
+    (Array.isArray(get(_defaultValues, name)) ||
+      Array.isArray(get(_formValues, name)));
 
   const updateValidAndValue = (
     name: InternalFieldName,
@@ -624,7 +625,7 @@ export function createFormControl<
       ) {
         const fieldValue = shouldSkipSetValueAs
           ? defaultValue
-          : getFieldValue(field._f, hasArrayValue(name));
+          : getFieldValue(field._f, isCheckboxGroup(field._f));
 
         if (!isUndefined(fieldValue) || !isPastArrayEnd(name)) {
           if (
@@ -1630,7 +1631,7 @@ export function createFormControl<
       let isValid;
       let shouldFlushError = false;
       let fieldValue = target.type
-        ? getFieldValue(field._f, hasArrayValue(name))
+        ? getFieldValue(field._f, isCheckboxGroup(field._f))
         : getEventValue(event);
       const isBlurEvent =
         event.type === EVENTS.BLUR || event.type === EVENTS.FOCUS_OUT;

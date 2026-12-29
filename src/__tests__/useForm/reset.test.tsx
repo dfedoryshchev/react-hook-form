@@ -6026,12 +6026,15 @@ describe('reset', () => {
   });
 
   it.each([
-    ['the values prop', undefined],
-    ['the values prop and keepDirtyValues', { keepDirtyValues: true }],
-    ['the values prop and keepDefaultValues', { keepDefaultValues: true }],
+    ['a', undefined],
+    ['a', { keepDirtyValues: true }],
+    ['a', { keepDefaultValues: true }],
+    ['', undefined],
+    ['', { keepDirtyValues: true }],
+    ['', { keepDefaultValues: true }],
   ])(
-    'should keep an array for a single checkbox when its values arrive later with %s',
-    async (_, resetOptions) => {
+    'should keep an array for a single checkbox with value "%s" when its values arrive later with resetOptions %j',
+    async (value, resetOptions) => {
       type FormValues = { tags: string[] };
       const onSubmit = jest.fn();
 
@@ -6043,23 +6046,27 @@ describe('reset', () => {
 
         return (
           <form onSubmit={handleSubmit((data) => onSubmit(data))}>
-            <input type="checkbox" value="a" {...register('tags')} />
+            <input type="checkbox" value={value} {...register('tags')} />
             <button>submit</button>
           </form>
         );
       };
+      const submit = () =>
+        act(async () => {
+          fireEvent.click(screen.getByRole('button'));
+        });
 
       const { rerender } = render(<App />);
-      rerender(<App values={{ tags: ['a'] }} />);
+      rerender(<App values={{ tags: [value] }} />);
 
       const checkbox = screen.getByRole('checkbox');
       expect(checkbox).toBeChecked();
+      await submit();
+      expect(onSubmit).toHaveBeenLastCalledWith({ tags: [value] });
 
-      for (const tags of [[], ['a']]) {
+      for (const tags of [[], [value]]) {
         fireEvent.click(checkbox);
-        await act(async () => {
-          fireEvent.click(screen.getByRole('button'));
-        });
+        await submit();
         expect(onSubmit).toHaveBeenLastCalledWith({ tags });
       }
     },
